@@ -101,6 +101,7 @@ INSTALLED_APPS = [
     "horilla_dbtemplate",
     "horilla_tour",
     "master_import",
+    "turi_sso",
 ]
 
 # ========================================
@@ -708,3 +709,10 @@ if "test" in sys.argv:
     REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] = {
         scope: None for scope in REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]
     }
+
+# ========================================
+# TURI SSO (OIDC client -- Turi Access)
+# ========================================
+TURI_PLATFORM_URL = env("TURI_PLATFORM_URL", default="https://plataforma.turi.work")
+TURI_OIDC_CLIENT_ID = env("TURI_OIDC_CLIENT_ID", default="")
+TURI_OIDC_CLIENT_SECRET = env("TURI_OIDC_CLIENT_SECRET", default="")

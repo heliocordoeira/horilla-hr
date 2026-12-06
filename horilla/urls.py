@@ -146,6 +146,7 @@ urlpatterns = [
         name="accounts-login-redirect",
     ),
     path("accounts/", include("django.contrib.auth.urls")),
+    path("oidc/", include("turi_sso.urls")),
     path("breadcrumbs-fragment/", breadcrumbs_fragment, name="breadcrumbs-fragment"),
     path("", include("base.urls")),
     path("", include("horilla_automations.urls")),
