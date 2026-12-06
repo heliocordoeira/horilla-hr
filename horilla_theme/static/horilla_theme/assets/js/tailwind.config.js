@@ -1,27 +1,33 @@
+// Turi branding override (hub turi / Turi.RH) -- ver docs/TURI_BRANDING.md
+// Paleta extraida dos arquivos oficiais de marca fornecidos pela Turi.
+// Roxo Imperial (#4B2D83) assume o papel estrutural que o Horilla original
+// dava ao "primary" (laranja-avermelhado) -- institucional, predominante.
+// Laranja Pulso (#FF7A01) fica disponivel como "accent" para destaques
+// pontuais (CTAs, indicadores), sem dominar a interface.
 window.tailwind.config = {
   theme: {
     colors: {
       white: '#FFFFFF',
       primary: {
-        50: '#f6f6f6',
-        100: '#FFF5F1',
-        200: '#FEF6F5',
-        300: '#FCEDEB',
-        400: '#FBE5E1',
-        500: '#F7C8C1',
-        600: '#E54F38',
-        700: '#ce4732',
-        800: '#AC3B2A',
-        900: '#672419',
+        50: '#F7F5FA',
+        100: '#F3F0F9',
+        200: '#E7E2F1',
+        300: '#D4CBE8',
+        400: '#B3A3D1',
+        500: '#9B8FBE',
+        600: '#4B2D83',
+        700: '#3F2570',
+        800: '#321D59',
+        900: '#1F1630',
       },
 
       dark: {
         50: '#E6E6E6',
         100: '#A8A8A8',
         200: '#515151',
-        300: '#501C14',
+        300: '#321D59',
         400: '#64748B',
-        500: '#190906',
+        500: '#1F1630',
         600: '#000000',
       },
 
@@ -30,9 +36,9 @@ window.tailwind.config = {
         100: '#f1f5f9',
         200: '#e2e8f0',
         300: '#cbd5e1',
-        400: '#FBE5E1',
-        500: '#F7C8C1',
-        600: '#E54F38',
+        400: '#D4CBE8',
+        500: '#9B8FBE',
+        600: '#4B2D83',
         700: '#334155',
         800: '#1e293b',
         900: '#0f172a',
@@ -54,12 +60,18 @@ window.tailwind.config = {
       },
 
       brand: {
-        200: '#FEF6F5',
-        300: '#FCEDEB',
-        500: '#F7C8C1',
-        600: '#E54F38',
-        700: '#ce4732',
-        800: '#AC3B2A',
+        200: '#E7E2F1',
+        300: '#D4CBE8',
+        500: '#9B8FBE',
+        600: '#4B2D83',
+        700: '#3F2570',
+        800: '#321D59',
+      },
+
+      accent: {
+        400: '#FEAE5C',
+        500: '#FF7A01',
+        600: '#E66E01',
       },
 
       color: {

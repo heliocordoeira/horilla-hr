@@ -23,7 +23,7 @@ body.dark .bg-secondary-50 {
    overrides — reassert theme primary on hover for related-object chips. */
 body.dark .group:hover .group-hover\:text-primary-600,
 body.dark .group:hover .group-hover\:text-primary-700 {
-  color: var(--primary-600, #e54f38) !important;
+  color: var(--primary-600, #4B2D83) !important;
 }
 /* .accordion-panel ul li a below is more specific than .text-primary-600
    above, so it wins the cascade and flattens the active Settings sub-menu
@@ -377,10 +377,10 @@ body.dark .oh-switch .oh-switch__checkbox {
   background: #3a3a3a;
 }
 body.dark .oh-switch .oh-switch__checkbox:checked {
-  background-color: var(--primary-600, #e54f38) !important;
+  background-color: var(--primary-600, #4B2D83) !important;
 }
 body.dark .oh-switch .oh-switch__checkbox:checked:hover {
-  background-color: var(--primary-800, #ac3b2a) !important;
+  background-color: var(--primary-800, #321D59) !important;
 }
 body.dark .oh-btn img,
 body.dark .sideboxmain svg,
