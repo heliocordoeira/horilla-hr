@@ -92,28 +92,42 @@ def _ensure_local_user(claims):
     first_name, last_name = parts[0], (parts[1] if len(parts) > 1 else "")
 
     user = User.objects.filter(email__iexact=email).first()
-    if user:
-        return user
+    if user is None:
+        is_admin_group = any(g.endswith("-admins") for g in claims.get("groups") or [])
+        username = email.split("@")[0]
+        base_username = username
+        i = 1
+        while User.objects.filter(username=username).exists():
+            i += 1
+            username = f"{base_username}{i}"
 
-    is_admin_group = any(g.endswith("-admins") for g in claims.get("groups") or [])
-    username = email.split("@")[0]
-    base_username = username
-    i = 1
-    while User.objects.filter(username=username).exists():
-        i += 1
-        username = f"{base_username}{i}"
+        user = User.objects.create(
+            username=username,
+            email=email,
+            first_name=first_name,
+            last_name=last_name,
+            is_staff=is_admin_group,
+            is_superuser=is_admin_group,
+            is_active=True,
+        )
+        user.set_unusable_password()
+        user.save()
 
-    user = User.objects.create(
-        username=username,
-        email=email,
-        first_name=first_name,
-        last_name=last_name,
-        is_staff=is_admin_group,
-        is_superuser=is_admin_group,
-        is_active=True,
-    )
-    user.set_unusable_password()
-    user.save()
+    # Horilla logs out any authenticated user with no linked Employee record
+    # (base/middleware.py). Its own "Initialize Database" wizard creates one
+    # alongside every new superuser (base/views.py:initialize_database_user)
+    # -- we mirror that minimally here for accounts provisioned via OIDC.
+    if not hasattr(user, "employee_get"):
+        from employee.models import Employee
+
+        Employee.objects.create(
+            employee_user_id=user,
+            employee_first_name=first_name or email,
+            employee_last_name=last_name,
+            email=email,
+            phone="",
+        )
+
     return user
 
 
