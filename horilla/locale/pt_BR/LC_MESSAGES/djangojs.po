@@ -585,3 +585,63 @@ msgstr "A solicitação demorou demais para responder."
 
 #~ msgid "No rows are selected for deleting attendances."
 #~ msgstr "Nenhuma linha é selecionada para exclusão de presenças."
+
+#: static/index/index.js
+msgid "Drag to reorder"
+msgstr "Arraste para reordenar"
+
+#: static/index/index.js
+msgid "Export Failed"
+msgstr "Exportação Falhou"
+
+#: static/index/index.js
+msgid "Export Successful"
+msgstr "Exportação Concluída"
+
+#: static/index/index.js
+msgid "Export"
+msgstr "Exportar"
+
+#: static/index/index.js
+msgid "Exporting data"
+msgstr "Exportando dados"
+
+#: static/index/index.js
+msgid "File name"
+msgstr "Nome do arquivo"
+
+#: static/index/index.js
+msgid "Format"
+msgstr "Formato"
+
+#: static/index/index.js
+msgid "Leave blank for the default name"
+msgstr "Deixe em branco para o nome padrão"
+
+#: static/index/index.js
+msgid "No fields selected"
+msgstr "Nenhum campo selecionado"
+
+#: static/index/index.js
+msgid "Preparing your file, please wait..."
+msgstr "Preparando seu arquivo, aguarde..."
+
+#: static/index/index.js
+msgid "Remove"
+msgstr "Remover"
+
+#: static/index/index.js
+msgid "Select All"
+msgstr "Selecionar Tudo"
+
+#: static/index/index.js
+msgid "Select at least one column"
+msgstr "Selecione pelo menos uma coluna"
+
+#: static/index/index.js
+msgid "The export failed. Please try again."
+msgstr "A exportação falhou. Tente novamente."
+
+#: static/index/index.js
+msgid "Your file has been exported."
+msgstr "Seu arquivo foi exportado."
