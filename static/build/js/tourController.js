@@ -72,6 +72,10 @@
       animate: true,
       allowClose: tour.allow_close !== false,
       showProgress: tour.show_progress !== false,
+      nextBtnText: 'Próximo →',
+      prevBtnText: '← Anterior',
+      doneBtnText: 'Concluir',
+      progressText: '{{current}} de {{total}}',
       steps: steps,
       onDestroyStarted: function (el, step, opts) {
         var idx = opts.state.activeIndex;

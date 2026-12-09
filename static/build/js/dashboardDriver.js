@@ -51,6 +51,9 @@ driverObj = driver(
         showProgress: false,
         animate: true,
         showButtons: ['next', 'previous', 'close'],
+        nextBtnText: 'Próximo →',
+        prevBtnText: '← Anterior',
+        doneBtnText: 'Concluir',
         steps: steps,
 
 
