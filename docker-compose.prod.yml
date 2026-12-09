@@ -81,3 +81,8 @@ services:
     # Clear the "production" profile so nginx starts with `make prod`
     # without requiring --profile production.
     profiles: !reset
+    # Public traffic reaches this container via Caddy over the shared
+    # Docker network (turi-rh-horilla-nginx-1:80), not through a
+    # host-published port, so drop the dev compose file's "80:80" publish
+    # here to avoid needless host-level exposure (and host port conflicts).
+    ports: !reset
