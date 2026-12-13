@@ -408,6 +408,44 @@ class EmployeeObjective(HorillaModel):
     )
     progress_percentage = models.IntegerField(default=0)
 
+    # Integracao OKRs x turi_plan (Fase 2) -- porte aditivo de hierarquia e do status de peso;
+    # ver pms/okr_integration.py pros calculos (okr_integration.resolve_weight_status,
+    # okr_integration.would_create_hierarchy_cycle). Autorreferencia: um EmployeeObjective pode
+    # ser filho de outro (mesmo molde do parent_id em okrs no turi_plan).
+    CYCLE_TYPE_CHOICES = (
+        ("anual", _("Annual")),
+        ("semestral", _("Semiannual")),
+        ("trimestral", _("Quarterly")),
+        ("operacional", _("Operational")),
+    )
+    WEIGHT_STATUS_CHOICES = (
+        ("not_defined", _("Not defined")),
+        ("incomplete", _("Incomplete")),
+        ("confirmed", _("Confirmed")),
+        ("outdated", _("Outdated")),
+    )
+    parent_objective = models.ForeignKey(
+        "self",
+        null=True,
+        blank=True,
+        related_name="child_objectives",
+        on_delete=models.SET_NULL,
+        verbose_name=_("Parent objective"),
+    )
+    cycle_type = models.CharField(
+        max_length=20,
+        choices=CYCLE_TYPE_CHOICES,
+        null=True,
+        blank=True,
+        verbose_name=_("Cycle type"),
+    )
+    weight_status = models.CharField(
+        max_length=20,
+        choices=WEIGHT_STATUS_CHOICES,
+        default="not_defined",
+        verbose_name=_("Key result weight status"),
+    )
+
     history = HorillaAuditLog(bases=[HorillaAuditInfo], related_name="history_set")
     archive = models.BooleanField(default=False)
     objects = HorillaCompanyManager("employee_id__employee_work_info__company_id")
@@ -649,6 +687,25 @@ class EmployeeKeyResult(models.Model):
         related_company_field="employee_objective_id__objective_id__company_id"
     )
     progress_percentage = models.IntegerField(default=0)
+
+    # Integracao OKRs x turi_plan (Fase 2) -- peso (% da nota do objetivo que esta KR representa)
+    # e a sugestao calculada pela calculadora assistida; nunca gravados automaticamente em
+    # `weight`, so por acao deliberada (ver pms/okr_integration.py, porte de
+    # keyResultWeight.js). Ambos opcionais: nem toda empresa/objetivo usa peso.
+    weight = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        verbose_name=_("Weight (%)"),
+    )
+    calculated_weight = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        verbose_name=_("Suggested weight (%)"),
+    )
 
     def __str__(self):
         return f"{self.key_result_id} | {self.employee_objective_id.employee_id}"
@@ -906,6 +963,157 @@ class EmployeeKeyResult(models.Model):
         """
 
         unique_together = ("key_result_id", "employee_objective_id")
+
+
+"""OKR integration section (Fase 2, port do turi_plan) -- check-ins semanais e risco
+estrategico. Porta so 2 das 3 camadas de confianca (estrategica + media dos KRs);
+a 3a (confianca media de entrega) depende de dados de Sprint/tarefa que vivem no
+Flowplan, nao no Horilla -- decisao do Helio, ver a doc de arquitetura da integracao."""
+
+
+class EmployeeObjectiveCheckin(HorillaModel):
+    """Check-in semanal de confianca estrategica de um EmployeeObjective -- porte de
+    okr_checkins (turi_plan). Confianca 1-5, declarada pelo dono do objetivo (ou quem
+    tiver permissao), uma vez por semana (week_start_date e sempre a segunda-feira ISO
+    da semana, resolvida em pms.okr_integration.monday_of)."""
+
+    employee_objective_id = models.ForeignKey(
+        EmployeeObjective,
+        related_name="checkins",
+        on_delete=models.CASCADE,
+        verbose_name=_("Objective"),
+    )
+    employee_id = models.ForeignKey(
+        Employee,
+        related_name="objective_checkins",
+        on_delete=models.CASCADE,
+        verbose_name=_("Employee"),
+    )
+    week_start_date = models.DateField(verbose_name=_("Week (Monday)"))
+    confianca_estrategica = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1)],
+        verbose_name=_("Strategic confidence (1-5)"),
+    )
+    comentario = models.TextField(null=True, blank=True, verbose_name=_("Comment"))
+    evidencia = models.TextField(null=True, blank=True, verbose_name=_("Evidence"))
+    objects = HorillaCompanyManager(
+        related_company_field="employee_objective_id__employee_id__employee_work_info__company_id"
+    )
+
+    class Meta:
+        unique_together = ("employee_objective_id", "employee_id", "week_start_date")
+
+    def __str__(self):
+        return f"{self.employee_objective_id} | {self.week_start_date}"
+
+
+class EmployeeKeyResultCheckin(HorillaModel):
+    """Check-in semanal de confianca de um EmployeeKeyResult -- porte de kr_checkins
+    (turi_plan). Mesma escala/cadencia do check-in de objetivo, nunca combinados num
+    so numero (sao camadas de confianca deliberadamente separadas)."""
+
+    employee_key_result_id = models.ForeignKey(
+        EmployeeKeyResult,
+        related_name="checkins",
+        on_delete=models.CASCADE,
+        verbose_name=_("Key result"),
+    )
+    employee_id = models.ForeignKey(
+        Employee,
+        related_name="key_result_checkins",
+        on_delete=models.CASCADE,
+        verbose_name=_("Employee"),
+    )
+    week_start_date = models.DateField(verbose_name=_("Week (Monday)"))
+    confianca = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1)],
+        verbose_name=_("Confidence (1-5)"),
+    )
+    comentario = models.TextField(null=True, blank=True, verbose_name=_("Comment"))
+    evidencia = models.TextField(null=True, blank=True, verbose_name=_("Evidence"))
+    objects = HorillaCompanyManager(
+        related_company_field="employee_key_result_id__employee_objective_id__employee_id__employee_work_info__company_id"
+    )
+
+    class Meta:
+        unique_together = ("employee_key_result_id", "employee_id", "week_start_date")
+
+    def __str__(self):
+        return f"{self.employee_key_result_id} | {self.week_start_date}"
+
+
+class ObjectiveRisk(HorillaModel):
+    """Risco estrategico associado a um EmployeeObjective (e, opcionalmente, a uma KR
+    especifica) -- porte de okr_risks (turi_plan). Severidade = probabilidade x impacto
+    (1-25), calculada em pms.okr_integration.compute_severity, a menos que
+    severidade_override esteja preenchido (sempre com justificativa)."""
+
+    STATUS_CHOICES = (
+        ("IDENTIFICADO", _("Identified")),
+        ("EM_TRATAMENTO", _("In treatment")),
+        ("MITIGADO", _("Mitigated")),
+        ("OCORRIDO", _("Occurred")),
+        ("ENCERRADO", _("Closed")),
+        ("CANCELADO", _("Cancelled")),
+    )
+
+    employee_objective_id = models.ForeignKey(
+        EmployeeObjective,
+        related_name="risks",
+        on_delete=models.CASCADE,
+        verbose_name=_("Objective"),
+    )
+    employee_key_result_id = models.ForeignKey(
+        EmployeeKeyResult,
+        null=True,
+        blank=True,
+        related_name="risks",
+        on_delete=models.CASCADE,
+        verbose_name=_("Key result"),
+    )
+    title = models.CharField(max_length=255, verbose_name=_("Title"))
+    description = models.TextField(null=True, blank=True, verbose_name=_("Description"))
+    probabilidade = models.PositiveSmallIntegerField(verbose_name=_("Probability (1-5)"))
+    impacto = models.PositiveSmallIntegerField(verbose_name=_("Impact (1-5)"))
+    severidade_override = models.PositiveSmallIntegerField(
+        null=True, blank=True, verbose_name=_("Severity override (1-25)")
+    )
+    severidade_override_reason = models.TextField(
+        null=True, blank=True, verbose_name=_("Severity override reason")
+    )
+    responsavel_id = models.ForeignKey(
+        Employee,
+        null=True,
+        blank=True,
+        related_name="owned_objective_risks",
+        on_delete=models.SET_NULL,
+        verbose_name=_("Owner"),
+    )
+    plano_resposta = models.TextField(null=True, blank=True, verbose_name=_("Response plan"))
+    status = models.CharField(
+        max_length=20, choices=STATUS_CHOICES, default="IDENTIFICADO"
+    )
+    created_by = models.ForeignKey(
+        Employee,
+        null=True,
+        blank=True,
+        related_name="created_objective_risks",
+        on_delete=models.SET_NULL,
+        verbose_name=_("Created by"),
+    )
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    resolution_note = models.TextField(null=True, blank=True, verbose_name=_("Resolution note"))
+    objects = HorillaCompanyManager(
+        related_company_field="employee_objective_id__employee_id__employee_work_info__company_id"
+    )
+
+    def __str__(self):
+        return f"{self.title} ({self.status})"
+
+    def severity(self):
+        if self.severidade_override is not None:
+            return self.severidade_override
+        return self.probabilidade * self.impacto
 
 
 """360degree feedback section"""

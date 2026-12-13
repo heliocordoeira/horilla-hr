@@ -14,12 +14,15 @@ from .models import (
     Comment,
     EmployeeBonusPoint,
     EmployeeKeyResult,
+    EmployeeKeyResultCheckin,
     EmployeeObjective,
+    EmployeeObjectiveCheckin,
     Feedback,
     KeyResult,
     KeyResultFeedback,
     Meetings,
     Objective,
+    ObjectiveRisk,
     Period,
     Question,
     QuestionOptions,
@@ -41,3 +44,6 @@ admin.site.register(Meetings)
 admin.site.register(Comment, SimpleHistoryAdmin)
 admin.site.register(BonusPointSetting)
 admin.site.register(EmployeeBonusPoint)
+admin.site.register(EmployeeObjectiveCheckin)
+admin.site.register(EmployeeKeyResultCheckin)
+admin.site.register(ObjectiveRisk)
