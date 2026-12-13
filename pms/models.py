@@ -1551,7 +1551,13 @@ class AnonymousFeedback(models.Model):
         max_length=10, null=True, blank=False, editable=False
     )
     feedback_description = models.TextField(null=True, blank=True, max_length=255)
-    objects = models.Manager()
+    # Isolamento multi-empresa (auditoria Fase 3) -- era models.Manager() puro, unico
+    # model do pms vizinho de HorillaCompanyManager que nao usava o manager de escopo;
+    # resolve o caso mais comum/sensivel (feedback sobre um funcionario especifico).
+    # based_on=department/general ainda cai no fallback de linha sem empresa
+    # (isnull=True) do proprio HorillaCompanyManager -- mesmo comportamento ja
+    # existente em outros models do sistema, nao uma lacuna nova.
+    objects = HorillaCompanyManager("employee_id__employee_work_info__company_id")
 
     def __str__(self) -> str:
         return f"Feedback based on a {self.based_on}"
