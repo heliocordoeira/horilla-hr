@@ -18,7 +18,7 @@ SUBMENUS = [
         "accessibility": "pms.sidebar.dashboard_accessibility",
     },
     {
-        "menu": _("Employee Objectives"),
+        "menu": _("OKRs"),
         "redirect": reverse_lazy("objective-list-view"),
         # objective-detailed-view/<id>/ is a sibling URL (not a sub-path of
         # objective-list-view/), so it needs an explicit prefix for the sidebar's
