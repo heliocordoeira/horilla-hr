@@ -1116,6 +1116,77 @@ class ObjectiveRisk(HorillaModel):
         return self.probabilidade * self.impacto
 
 
+class RewardRule(HorillaModel):
+    """Rodada 49 -- regra de recompensa por empresa (porte do catalogo de
+    interoperabilidade unificado entre Social e Horilla, ver reward_rules na
+    Plataforma). `rule_code` precisa casar com o `rule_code` da linha
+    equivalente em reward_rules -- a sincronizacao entre os dois catalogos
+    ainda nao existe (fica pro conector real). `criteria` e `points` ficam
+    livres porque o conteudo das regras de negocio ainda nao foi decidido."""
+
+    TRIGGER_CHOICES = (
+        ("task.completed", _("Task completed")),
+        ("okr.checkin.registrado", _("OKR check-in registered")),
+        ("okr.risk.resolved", _("OKR risk resolved")),
+        ("manual", _("Manual")),
+    )
+
+    company = models.ForeignKey(
+        Company,
+        on_delete=models.CASCADE,
+        related_name="reward_rules",
+        verbose_name=_("Company"),
+    )
+    rule_code = models.CharField(max_length=64, verbose_name=_("Rule code"))
+    trigger_type = models.CharField(
+        max_length=32, choices=TRIGGER_CHOICES, verbose_name=_("Trigger")
+    )
+    criteria = models.JSONField(default=dict, blank=True, verbose_name=_("Criteria"))
+    points = models.PositiveIntegerField(default=0, verbose_name=_("Points"))
+    active = models.BooleanField(default=True, verbose_name=_("Active"))
+    objects = HorillaCompanyManager("company")
+
+    class Meta:
+        unique_together = ("company", "rule_code")
+
+    def __str__(self):
+        return f"{self.rule_code} ({self.company})"
+
+
+class EmployeeReward(HorillaModel):
+    """Rodada 49 -- recompensa de fato concedida a um funcionario. `object_id`
+    identifica o que disparou (id da tarefa/OKR/evento), mesma convencao do
+    reward_ledger da Plataforma -- e por esse par (rule, employee, object_id)
+    que o dedupe cross-sistema funciona (a trava de verdade fica no ledger
+    da Plataforma; este registro e so o reflexo local, pra quem usa o
+    Horilla ver a propria recompensa)."""
+
+    employee_id = models.ForeignKey(
+        Employee,
+        related_name="rewards",
+        on_delete=models.CASCADE,
+        verbose_name=_("Employee"),
+    )
+    rule = models.ForeignKey(
+        RewardRule,
+        related_name="grants",
+        on_delete=models.CASCADE,
+        verbose_name=_("Rule"),
+    )
+    object_id = models.CharField(max_length=500, verbose_name=_("Object ID"))
+    points = models.PositiveIntegerField(default=0, verbose_name=_("Points"))
+    granted_at = models.DateTimeField(auto_now_add=True, verbose_name=_("Granted at"))
+    objects = HorillaCompanyManager(
+        related_company_field="employee_id__employee_work_info__company_id"
+    )
+
+    class Meta:
+        unique_together = ("rule", "employee_id", "object_id")
+
+    def __str__(self):
+        return f"{self.employee_id} | {self.rule.rule_code}"
+
+
 """360degree feedback section"""
 
 

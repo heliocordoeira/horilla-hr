@@ -23,6 +23,8 @@ from .models import (
     Meetings,
     Objective,
     ObjectiveRisk,
+    RewardRule,
+    EmployeeReward,
     Period,
     Question,
     QuestionOptions,
@@ -47,3 +49,5 @@ admin.site.register(EmployeeBonusPoint)
 admin.site.register(EmployeeObjectiveCheckin)
 admin.site.register(EmployeeKeyResultCheckin)
 admin.site.register(ObjectiveRisk)
+admin.site.register(RewardRule)
+admin.site.register(EmployeeReward)
