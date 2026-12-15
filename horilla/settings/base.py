@@ -118,6 +118,10 @@ REST_FRAMEWORK = {
         # AnonymousUser and returns early, leaving queries unscoped. See
         # horilla_api/authentication.py.
         "horilla_api.authentication.TenantScopedJWTAuthentication",
+        # Service-to-service auth for the turi_plan sync bridge (shared secret
+        # header, company scope from the request, no fake Employee needed).
+        # See horilla_api/authentication.py::TuriSyncServiceAuthentication.
+        "horilla_api.authentication.TuriSyncServiceAuthentication",
     ),
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticated",
@@ -716,3 +720,7 @@ if "test" in sys.argv:
 TURI_PLATFORM_URL = env("TURI_PLATFORM_URL", default="https://plataforma.turi.work")
 TURI_OIDC_CLIENT_ID = env("TURI_OIDC_CLIENT_ID", default="")
 TURI_OIDC_CLIENT_SECRET = env("TURI_OIDC_CLIENT_SECRET", default="")
+
+# Shared secret the turi_plan (Flowplan) sync bridge sends as
+# X-Turi-Service-Token -- see horilla_api/authentication.py.
+TURI_SYNC_SERVICE_TOKEN = env("TURI_SYNC_SERVICE_TOKEN", default="")

@@ -36,6 +36,7 @@ from __future__ import annotations
 import logging
 
 from django.utils.translation import gettext_lazy as _
+from rest_framework.authentication import BaseAuthentication
 from rest_framework.exceptions import PermissionDenied
 from rest_framework_simplejwt.authentication import JWTAuthentication
 
@@ -116,3 +117,51 @@ class TenantScopedJWTAuthentication(JWTAuthentication):
             )
             raise PermissionDenied(_("This account is not assigned to a company."))
         return user, validated_token
+
+
+class TuriSyncServiceAuthentication(BaseAuthentication):
+    """Service-to-service auth for the Flowplan (turi_plan) sync bridge.
+
+    The bridge calls Project/Task endpoints on behalf of a company it already
+    knows (platform_sync_outbox carries company_id), not on behalf of a human
+    Horilla user. Forcing that through TenantScopedJWTAuthentication would mean
+    creating a fake Employee/EmployeeWorkInformation row just so
+    resolve_company_id() has something to resolve -- HR data that does not
+    describe a real person. Instead: one real (passwordless) Django User for
+    permission_required checks, a shared-secret header for auth (mirrors
+    turi_plan's own serviceAuth.js / PLATFORM_SYNC_*_TOKEN convention), and the
+    company scope comes directly from the header the bridge sends, since it is
+    the only side that knows the mapping between the two systems' company ids.
+
+    Tried before TenantScopedJWTAuthentication in DEFAULT_AUTHENTICATION_CLASSES
+    would also work (DRF tries each class in order); placed after here so an
+    ordinary user JWT is never shadowed by a missing/malformed service header.
+    """
+
+    def authenticate(self, request):
+        token = request.headers.get("X-Turi-Service-Token")
+        if not token:
+            return None
+
+        import secrets as _secrets
+
+        from django.conf import settings
+
+        expected = getattr(settings, "TURI_SYNC_SERVICE_TOKEN", "") or ""
+        if not expected or not _secrets.compare_digest(token, expected):
+            raise PermissionDenied(_("Invalid service token."))
+
+        company_id = request.headers.get("X-Turi-Company-Id")
+        if not company_id:
+            raise PermissionDenied(_("X-Turi-Company-Id header is required."))
+
+        from django.contrib.auth import get_user_model
+
+        User = get_user_model()
+        try:
+            user = User.objects.get(username="turi-sync-bot", is_active=True)
+        except User.DoesNotExist:
+            raise PermissionDenied(_("Sync service account is not configured."))
+
+        set_selected_company(int(company_id))
+        return user, None
