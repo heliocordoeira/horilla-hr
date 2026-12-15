@@ -174,3 +174,24 @@ def get_available_risk_transitions(status: str, is_allowed: bool) -> list:
     if not is_allowed:
         return []
     return RISK_TRANSITIONS.get(status, [])
+
+
+# "Erigir uma Tarefa/Projeto como KR ou OKR" (porte minimo do deliverable_target do
+# turi_plan, migration 078_okr_deliverable_target.sql) -- aqui so a parte imprescindivel:
+# quando um EmployeeObjective/EmployeeKeyResult tem um alvo entregavel vinculado, seu
+# progresso vem direto do alvo, nao da media/calculo manual de current_value/target_value.
+# Nao porta a maquinaria de pesos/contribuicao estrategica do turi_plan (strategicContribution.js/
+# strategicEffort.js) -- decisao de arquitetura: so o imprescindivel vai pro fork publico.
+def compute_deliverable_target_progress(target_type: str, task_status: str = None, project_task_statuses: list = None):
+    """target_type: "task" | "project". task_status: Task.status do alvo, quando target_type
+    == "task". project_task_statuses: lista de Task.status das tarefas do projeto-alvo, quando
+    target_type == "project". Pura -- quem chama ja carrega os dados do banco."""
+    if target_type == "task":
+        return 100 if task_status == "completed" else 0
+    if target_type == "project":
+        statuses = project_task_statuses or []
+        if not statuses:
+            return 0
+        done = sum(1 for s in statuses if s == "completed")
+        return round((done / len(statuses)) * 100)
+    return None

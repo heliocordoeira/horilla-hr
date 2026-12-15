@@ -10,6 +10,7 @@ from typing import Any
 
 from django import forms
 from django.core.exceptions import ValidationError
+from django.db.models import Q
 from django.core.files.base import File
 from django.db.models.base import Model
 from django.forms import ModelForm
@@ -30,6 +31,7 @@ from employee.filters import EmployeeFilter
 from horilla import horilla_middlewares
 from horilla_widgets.widgets.horilla_multi_select_field import HorillaMultiSelectField
 from horilla_widgets.widgets.select_widgets import HorillaMultiSelectWidget
+from project.models import Project, Task
 from pms.models import (
     AnonymousFeedback,
     BonusPointSetting,
@@ -65,6 +67,25 @@ def set_date_field_initial(instance):
     if instance.end_date is not None:
         initial["end_date"] = instance.end_date.strftime("%Y-%m-%d")
     return initial
+
+
+def _scope_queryset_to_working_company(queryset, company_field="company_id"):
+    """Keep reference pickers (KeyResult/Objective templates, deliverable-target
+    Project/Task pickers) inside the request's current working company.
+    HorillaCompanyManager still returns every company's rows when a superuser is in
+    "all companies" mode, which makes no sense for attaching a KeyResult/Objective
+    template, or a deliverable-target Project/Task, from a different company -- so these
+    specific pickers always scope down, even outside the general company-scoping rule.
+    : the lookup path to the company id on this queryset's model --
+    "company_id" for models with their own company FK (KeyResult, Objective, Project),
+    "project__company_id" for Task (which has no company field of its own, only via its
+    Project)."""
+    working_company_id = horilla_middlewares.get_selected_company()
+    if not working_company_id or working_company_id == "all":
+        return queryset
+    return queryset.filter(
+        Q(**{company_field: working_company_id}) | Q(**{f"{company_field}__isnull": True})
+    )
 
 
 class ObjectiveForm(BaseForm):
@@ -146,6 +167,9 @@ class ObjectiveForm(BaseForm):
         )
 
         reload_queryset(self.fields)
+        self.fields["key_result_id"].queryset = _scope_queryset_to_working_company(
+            self.fields["key_result_id"].queryset
+        )
         self.fields["key_result_id"].choices = list(
             self.fields["key_result_id"].choices
         )
@@ -269,6 +293,9 @@ class EmployeeObjectiveForm(BaseForm):
             "end_date",
             "status",
             "archive",
+            "deliverable_target_type",
+            "deliverable_target_project",
+            "deliverable_target_task",
         ]
         exclude = ["is_active"]
         widgets = {
@@ -284,6 +311,14 @@ class EmployeeObjectiveForm(BaseForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         reload_queryset(self.fields)
+        if "deliverable_target_project" in self.fields:
+            self.fields["deliverable_target_project"].queryset = _scope_queryset_to_working_company(
+                self.fields["deliverable_target_project"].queryset
+            )
+        if "deliverable_target_task" in self.fields:
+            self.fields["deliverable_target_task"].queryset = _scope_queryset_to_working_company(
+                self.fields["deliverable_target_task"].queryset, company_field="project__company_id"
+            )
         try:
             del self.fields["key_result_id"]
         except Exception as _err:
@@ -355,6 +390,12 @@ class EmployeeObjectiveCreateForm(BaseForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         request = getattr(horilla_middlewares._thread_locals, "request", None)
+        self.fields["key_result_id"].queryset = _scope_queryset_to_working_company(
+            self.fields["key_result_id"].queryset
+        )
+        self.fields["objective_id"].queryset = _scope_queryset_to_working_company(
+            self.fields["objective_id"].queryset
+        )
 
         if request.user.has_perm("pms.add_keyresult"):
             self.fields["key_result_id"].choices = list(
@@ -445,6 +486,9 @@ class EmployeeKeyResultForm(BaseForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         request = getattr(horilla_middlewares._thread_locals, "request", None)
+        self.fields["key_result_id"].queryset = _scope_queryset_to_working_company(
+            self.fields["key_result_id"].queryset
+        )
         if self.initial.get("employee_objective_id"):
             if (
                 type(self.initial.get("employee_objective_id")) is int
@@ -608,6 +652,14 @@ class KeyResultForm(ModelForm):
         )  # access the logged-in user's information
         super().__init__(*args, **kwargs)
         reload_queryset(self.fields)
+        if "deliverable_target_project" in self.fields:
+            self.fields["deliverable_target_project"].queryset = _scope_queryset_to_working_company(
+                self.fields["deliverable_target_project"].queryset
+            )
+        if "deliverable_target_task" in self.fields:
+            self.fields["deliverable_target_task"].queryset = _scope_queryset_to_working_company(
+                self.fields["deliverable_target_task"].queryset, company_field="project__company_id"
+            )
         employees = Employee.objects.filter(
             is_active=True, employee_work_info__reporting_manager_id=employee
         )

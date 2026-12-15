@@ -446,6 +446,38 @@ class EmployeeObjective(HorillaModel):
         verbose_name=_("Key result weight status"),
     )
 
+
+    # "Erigir uma Tarefa/Projeto como KR ou OKR" -- porte minimo do deliverable_target do
+    # turi_plan (migration 078). So um dos dois FKs pode estar preenchido por vez; clean()
+    # garante a consistencia com deliverable_target_type.
+    DELIVERABLE_TARGET_TYPE_CHOICES = (
+        ("project", _("Project")),
+        ("task", _("Task")),
+    )
+    deliverable_target_type = models.CharField(
+        max_length=10,
+        choices=DELIVERABLE_TARGET_TYPE_CHOICES,
+        null=True,
+        blank=True,
+        verbose_name=_("Deliverable target type"),
+    )
+    deliverable_target_project = models.ForeignKey(
+        "project.Project",
+        null=True,
+        blank=True,
+        related_name="+",
+        on_delete=models.SET_NULL,
+        verbose_name=_("Deliverable target (Project)"),
+    )
+    deliverable_target_task = models.ForeignKey(
+        "project.Task",
+        null=True,
+        blank=True,
+        related_name="+",
+        on_delete=models.SET_NULL,
+        verbose_name=_("Deliverable target (Task)"),
+    )
+
     history = HorillaAuditLog(bases=[HorillaAuditInfo], related_name="history_set")
     archive = models.BooleanField(default=False)
     objects = HorillaCompanyManager("employee_id__employee_work_info__company_id")
@@ -456,11 +488,44 @@ class EmployeeObjective(HorillaModel):
         """
 
         unique_together = ("employee_id", "objective_id")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["deliverable_target_project"],
+                condition=models.Q(deliverable_target_project__isnull=False),
+                name="empobjective_unique_deliverable_target_project",
+            ),
+            models.UniqueConstraint(
+                fields=["deliverable_target_task"],
+                condition=models.Q(deliverable_target_task__isnull=False),
+                name="empobjective_unique_deliverable_target_task",
+            ),
+        ]
 
     def update_objective_progress(self):
         """
-        used for updating progress percentage when current value of key result change
+        used for updating progress percentage when current value of key result change.
+        An objective with its own deliverable target ("erigir uma Tarefa/Projeto como OKR")
+        gets its progress straight from that target instead -- same rule as turi_plan's
+        OKR-level deliverable_target: it replaces the key-result average, it doesn't blend
+        with it.
         """
+        if self.deliverable_target_type:
+            from pms.okr_integration import compute_deliverable_target_progress
+
+            if self.deliverable_target_type == "task" and self.deliverable_target_task_id:
+                self.progress_percentage = compute_deliverable_target_progress(
+                    "task", task_status=self.deliverable_target_task.status
+                )
+                self.save()
+            elif self.deliverable_target_type == "project" and self.deliverable_target_project_id:
+                statuses = list(
+                    self.deliverable_target_project.task_set.values_list("status", flat=True)
+                )
+                self.progress_percentage = compute_deliverable_target_progress(
+                    "project", project_task_statuses=statuses
+                )
+                self.save()
+            return
         krs = self.employee_key_result.all()
         if len(krs) > 0:
             current = 0
@@ -486,6 +551,27 @@ class EmployeeObjective(HorillaModel):
         if self.employee_id not in objective.assignees.all():
             objective.assignees.add(self.employee_id)
         super().save(*args, **kwargs)
+
+    def clean(self):
+        super().clean()
+        has_project = self.deliverable_target_project_id is not None
+        has_task = self.deliverable_target_task_id is not None
+        if has_project and has_task:
+            raise ValidationError(
+                _("A deliverable target can be a Project or a Task, not both.")
+            )
+        if (has_project or has_task) and not self.deliverable_target_type:
+            raise ValidationError(
+                {"deliverable_target_type": _("This field is required when a deliverable target is set.")}
+            )
+        if self.deliverable_target_type == "project" and not has_project:
+            raise ValidationError(
+                {"deliverable_target_project": _("This field is required for target type Project.")}
+            )
+        if self.deliverable_target_type == "task" and not has_task:
+            raise ValidationError(
+                {"deliverable_target_task": _("This field is required for target type Task.")}
+            )
 
     def tracking(self):
         return get_diff(self)
@@ -707,6 +793,38 @@ class EmployeeKeyResult(models.Model):
         verbose_name=_("Suggested weight (%)"),
     )
 
+
+    # "Erigir uma Tarefa/Projeto como KR ou OKR" -- porte minimo do deliverable_target do
+    # turi_plan (migration 078). So um dos dois FKs pode estar preenchido por vez; clean()
+    # garante a consistencia com deliverable_target_type.
+    DELIVERABLE_TARGET_TYPE_CHOICES = (
+        ("project", _("Project")),
+        ("task", _("Task")),
+    )
+    deliverable_target_type = models.CharField(
+        max_length=10,
+        choices=DELIVERABLE_TARGET_TYPE_CHOICES,
+        null=True,
+        blank=True,
+        verbose_name=_("Deliverable target type"),
+    )
+    deliverable_target_project = models.ForeignKey(
+        "project.Project",
+        null=True,
+        blank=True,
+        related_name="+",
+        on_delete=models.SET_NULL,
+        verbose_name=_("Deliverable target (Project)"),
+    )
+    deliverable_target_task = models.ForeignKey(
+        "project.Task",
+        null=True,
+        blank=True,
+        related_name="+",
+        on_delete=models.SET_NULL,
+        verbose_name=_("Deliverable target (Task)"),
+    )
+
     def __str__(self):
         return f"{self.key_result_id} | {self.employee_objective_id.employee_id}"
 
@@ -875,6 +993,21 @@ class EmployeeKeyResult(models.Model):
         return f'<div data-value="{self.target_value}">{self.target_value}</div>'
 
     def update_kr_progress(self):
+        if self.deliverable_target_type:
+            from pms.okr_integration import compute_deliverable_target_progress
+
+            if self.deliverable_target_type == "task" and self.deliverable_target_task_id:
+                self.progress_percentage = compute_deliverable_target_progress(
+                    "task", task_status=self.deliverable_target_task.status
+                )
+            elif self.deliverable_target_type == "project" and self.deliverable_target_project_id:
+                statuses = list(
+                    self.deliverable_target_project.task_set.values_list("status", flat=True)
+                )
+                self.progress_percentage = compute_deliverable_target_progress(
+                    "project", project_task_statuses=statuses
+                )
+            return
         if self.target_value != 0:
             self.progress_percentage = (
                 int(self.current_value) / int(self.target_value)
@@ -891,6 +1024,25 @@ class EmployeeKeyResult(models.Model):
         start_value = self.start_value
         current_value = self.current_value
         target_value = self.target_value
+
+        has_project = self.deliverable_target_project_id is not None
+        has_task = self.deliverable_target_task_id is not None
+        if has_project and has_task:
+            raise ValidationError(
+                _("A deliverable target can be a Project or a Task, not both.")
+            )
+        if (has_project or has_task) and not self.deliverable_target_type:
+            raise ValidationError(
+                {"deliverable_target_type": _("This field is required when a deliverable target is set.")}
+            )
+        if self.deliverable_target_type == "project" and not has_project:
+            raise ValidationError(
+                {"deliverable_target_project": _("This field is required for target type Project.")}
+            )
+        if self.deliverable_target_type == "task" and not has_task:
+            raise ValidationError(
+                {"deliverable_target_task": _("This field is required for target type Task.")}
+            )
 
         # Unique constraint employee_objective_id and key_result_id
         if self.pk:
@@ -963,6 +1115,27 @@ class EmployeeKeyResult(models.Model):
         """
 
         unique_together = ("key_result_id", "employee_objective_id")
+
+    class Meta:
+        """
+        Deliverable-target uniqueness (see EmployeeObjective.Meta for the same rule at the
+        OKR level). Kept as its own Meta class -- note the sibling "class meta" above is
+        lowercase and is NOT a real Django Meta (pre-existing, out of scope here), so this
+        constraint needs its own properly-cased block to actually take effect.
+        """
+
+        constraints = [
+            models.UniqueConstraint(
+                fields=["deliverable_target_project"],
+                condition=models.Q(deliverable_target_project__isnull=False),
+                name="empkeyresult_unique_deliverable_target_project",
+            ),
+            models.UniqueConstraint(
+                fields=["deliverable_target_task"],
+                condition=models.Q(deliverable_target_task__isnull=False),
+                name="empkeyresult_unique_deliverable_target_task",
+            ),
+        ]
 
 
 """OKR integration section (Fase 2, port do turi_plan) -- check-ins semanais e risco
