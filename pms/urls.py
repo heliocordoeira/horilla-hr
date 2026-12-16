@@ -14,6 +14,7 @@ from pms.cbv import (
     objectives,
     period,
     question_template,
+    risk_checkin,
     settings_tabs,
 )
 
@@ -1018,5 +1019,43 @@ urlpatterns = [
         "dashboard/api/meetings/",
         pms_dashboard.pms_upcoming_meetings,
         name="pms-dashboard-meetings",
+    ),
+    # Fase 2 (okr_risks/okr_checkins do turi_plan) -- modelo ja existia (migration 0008),
+    # so faltava tela. employee_objective_id/employee_key_result_id chegam por query string
+    # (?employee_objective_id=<id>) pro create, e pelo pk do registro pro update.
+    path(
+        "objective-risk-creation/",
+        risk_checkin.ObjectiveRiskFormView.as_view(),
+        name="objective-risk-creation",
+    ),
+    path(
+        "objective-risk-update/<int:pk>/",
+        risk_checkin.ObjectiveRiskFormView.as_view(),
+        name="objective-risk-update",
+    ),
+    path(
+        "objective-risk-list/",
+        risk_checkin.ObjectiveRiskListView.as_view(),
+        name="objective-risk-list",
+    ),
+    path(
+        "employee-objective-checkin-creation/",
+        risk_checkin.EmployeeObjectiveCheckinFormView.as_view(),
+        name="employee-objective-checkin-creation",
+    ),
+    path(
+        "employee-objective-checkin-list/",
+        risk_checkin.EmployeeObjectiveCheckinListView.as_view(),
+        name="employee-objective-checkin-list",
+    ),
+    path(
+        "employee-key-result-checkin-creation/",
+        risk_checkin.EmployeeKeyResultCheckinFormView.as_view(),
+        name="employee-key-result-checkin-creation",
+    ),
+    path(
+        "employee-key-result-checkin-list/",
+        risk_checkin.EmployeeKeyResultCheckinListView.as_view(),
+        name="employee-key-result-checkin-list",
     ),
 ]

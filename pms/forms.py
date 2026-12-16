@@ -39,11 +39,14 @@ from pms.models import (
     Employee,
     EmployeeBonusPoint,
     EmployeeKeyResult,
+    EmployeeKeyResultCheckin,
     EmployeeObjective,
+    EmployeeObjectiveCheckin,
     Feedback,
     KeyResult,
     Meetings,
     Objective,
+    ObjectiveRisk,
     Period,
     Question,
     QuestionOptions,
@@ -1552,3 +1555,187 @@ class BulkFeedbackForm(HorillaModelForm):
             cleaned_data["employee_ids"] = employee_data
 
         return cleaned_data
+
+
+class ObjectiveRiskForm(HorillaModelForm):
+    """
+    Risco estrategico de uma OKR -- porte de okr_risks (turi_plan, Fase 2). Severidade =
+    probabilidade x impacto a menos que severidade_override venha preenchido. A transicao
+    de status so aceita o que okr_integration.RISK_TRANSITIONS permite a partir do status
+    atual -- a mesma maquina de estado do turi_plan, so nunca tinha sido chamada ate agora.
+    """
+
+    class Meta:
+        model = ObjectiveRisk
+        fields = [
+            "employee_objective_id",
+            "employee_key_result_id",
+            "title",
+            "description",
+            "probabilidade",
+            "impacto",
+            "severidade_override",
+            "severidade_override_reason",
+            "responsavel_id",
+            "plano_resposta",
+            "status",
+        ]
+        widgets = {
+            "employee_objective_id": forms.HiddenInput(),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        employee_objective_id = self.initial.get("employee_objective_id")
+        if employee_objective_id and "employee_key_result_id" in self.fields:
+            self.fields["employee_key_result_id"].queryset = self.fields[
+                "employee_key_result_id"
+            ].queryset.filter(employee_objective_id=employee_objective_id)
+        if not self.instance.pk:
+            self.fields["status"].disabled = True
+            self.initial["status"] = "IDENTIFICADO"
+
+    def clean(self):
+        cleaned_data = super().clean()
+        new_status = cleaned_data.get("status")
+        if self.instance.pk and new_status and new_status != self.instance.status:
+            from pms.okr_integration import get_available_risk_transitions
+
+            allowed = get_available_risk_transitions(
+                self.instance.status, is_allowed=True
+            )
+            if new_status not in allowed:
+                raise forms.ValidationError(
+                    {
+                        "status": _(
+                            "Status transition not allowed from %(current)s."
+                        )
+                        % {"current": self.instance.status}
+                    }
+                )
+        return cleaned_data
+
+    def as_p(self):
+        """
+        Render the form fields as HTML table rows with Bootstrap styling.
+        """
+        context = {"form": self}
+        table_html = render_to_string("common_form.html", context)
+        return table_html
+
+
+class EmployeeObjectiveCheckinForm(HorillaModelForm):
+    """
+    Check-in semanal de confianca estrategica de um EmployeeObjective -- porte de
+    okr_checkins (turi_plan, Fase 2). week_start_date e sempre resolvido pra segunda-feira
+    da semana corrente (okr_integration.monday_of), nunca escolhido pelo usuario; so um
+    check-in por empregado por semana (mesma regra do turi_plan).
+    """
+
+    class Meta:
+        model = EmployeeObjectiveCheckin
+        fields = [
+            "employee_objective_id",
+            "employee_id",
+            "confianca_estrategica",
+            "comentario",
+            "evidencia",
+        ]
+        widgets = {
+            "employee_objective_id": forms.HiddenInput(),
+            "employee_id": forms.HiddenInput(),
+        }
+
+    def clean(self):
+        from datetime import date
+
+        from pms.okr_integration import monday_of
+
+        cleaned_data = super().clean()
+        self._resolved_week_start_date = monday_of(date.today())
+        employee_objective_id = cleaned_data.get("employee_objective_id")
+        employee_id = cleaned_data.get("employee_id")
+        if employee_objective_id and employee_id:
+            exists = EmployeeObjectiveCheckin.objects.filter(
+                employee_objective_id=employee_objective_id,
+                employee_id=employee_id,
+                week_start_date=self._resolved_week_start_date,
+            ).exclude(pk=self.instance.pk)
+            if exists.exists():
+                raise forms.ValidationError(
+                    _("A check-in was already registered this week.")
+                )
+        return cleaned_data
+
+    def save(self, commit=True):
+        instance = super().save(commit=False)
+        instance.week_start_date = self._resolved_week_start_date
+        if commit:
+            instance.save()
+        return instance
+
+    def as_p(self):
+        """
+        Render the form fields as HTML table rows with Bootstrap styling.
+        """
+        context = {"form": self}
+        table_html = render_to_string("common_form.html", context)
+        return table_html
+
+
+class EmployeeKeyResultCheckinForm(HorillaModelForm):
+    """
+    Check-in semanal de confianca de um EmployeeKeyResult -- porte de kr_checkins
+    (turi_plan, Fase 2). Mesma regra de cadencia/unicidade do check-in de objetivo, em
+    camada separada (nunca combinados num so numero).
+    """
+
+    class Meta:
+        model = EmployeeKeyResultCheckin
+        fields = [
+            "employee_key_result_id",
+            "employee_id",
+            "confianca",
+            "comentario",
+            "evidencia",
+        ]
+        widgets = {
+            "employee_key_result_id": forms.HiddenInput(),
+            "employee_id": forms.HiddenInput(),
+        }
+
+    def clean(self):
+        from datetime import date
+
+        from pms.okr_integration import monday_of
+
+        cleaned_data = super().clean()
+        self._resolved_week_start_date = monday_of(date.today())
+        employee_key_result_id = cleaned_data.get("employee_key_result_id")
+        employee_id = cleaned_data.get("employee_id")
+        if employee_key_result_id and employee_id:
+            exists = EmployeeKeyResultCheckin.objects.filter(
+                employee_key_result_id=employee_key_result_id,
+                employee_id=employee_id,
+                week_start_date=self._resolved_week_start_date,
+            ).exclude(pk=self.instance.pk)
+            if exists.exists():
+                raise forms.ValidationError(
+                    _("A check-in was already registered this week.")
+                )
+        return cleaned_data
+
+    def save(self, commit=True):
+        instance = super().save(commit=False)
+        instance.week_start_date = self._resolved_week_start_date
+        if commit:
+            instance.save()
+        return instance
+
+    def as_p(self):
+        """
+        Render the form fields as HTML table rows with Bootstrap styling.
+        """
+        context = {"form": self}
+        table_html = render_to_string("common_form.html", context)
+        return table_html

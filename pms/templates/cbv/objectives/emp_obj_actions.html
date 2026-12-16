@@ -12,6 +12,30 @@
         {% trans "Edit" %}
     </a>
 {% endif %}
+{% if perms.pms.change_employeeobjective or instance|is_manager:request.user %}
+    <a
+        class="oh-btn oh-btn--light-bkg w-24 px-4 py-2 rounded-md text-xs flex items-center justify-center gap-2 transition duration-300"
+        style="font-size: 0.75rem"
+        hx-get='{% url "objective-risk-creation" %}?employee_objective_id={{ instance.id }}'
+        hx-target="#genericModalBody"
+        data-toggle="oh-modal-toggle"
+        data-target="#genericModal"
+    >
+        <ion-icon name="warning-outline"></ion-icon>
+        {% trans "Risk" %}
+    </a>
+{% endif %}
+<a
+    class="oh-btn oh-btn--light-bkg w-24 px-4 py-2 rounded-md text-xs flex items-center justify-center gap-2 transition duration-300"
+    style="font-size: 0.75rem"
+    hx-get='{% url "employee-objective-checkin-creation" %}?employee_objective_id={{ instance.id }}'
+    hx-target="#genericModalBody"
+    data-toggle="oh-modal-toggle"
+    data-target="#genericModal"
+>
+    <ion-icon name="checkmark-circle-outline"></ion-icon>
+    {% trans "Check-in" %}
+</a>
 {% if perms.pms.delete_employeeobjective or instance|is_manager:request.user %}
     {% if instance.archive %}
         <form
