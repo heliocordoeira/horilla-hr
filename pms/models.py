@@ -1119,10 +1119,17 @@ class EmployeeKeyResult(models.Model):
 
         from pms.okr_integration import resolve_weight_status
 
+        # "auto" so pra confirmar sozinho o caso trivial (1a/unica KR da OKR -- mesma
+        # regra do confirm-weights do turi_plan: nao faz sentido pedir confirmacao manual
+        # pra uma distribuicao que so pode ser 100%). Qualquer outra edicao usa "mutation",
+        # que NUNCA confirma por coincidencia e rebaixa "confirmed" -> "outdated" diante de
+        # qualquer mudanca -- sem isso, uma OKR confirmada ficava presa em "confirmed" pra
+        # sempre, mesmo depois que a soma dos pesos deixasse de bater 100%.
         parent = self.employee_objective_id
         weights = list(parent.employee_key_result.values_list("weight", flat=True))
+        event = "auto" if len(weights) <= 1 else "mutation"
         parent.weight_status = resolve_weight_status(
-            weights, parent.weight_status, event="auto"
+            weights, parent.weight_status, event=event
         )
         parent.save(update_fields=["weight_status"])
         parent.update_objective_progress()

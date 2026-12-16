@@ -25,6 +25,40 @@
         {% trans "Risk" %}
     </a>
 {% endif %}
+{% if perms.pms.change_employeeobjective or instance|is_manager:request.user %}
+    <form
+        class="w-24"
+        method="post"
+        onsubmit="return confirm('{% trans "Confirm the current Key Result weights for this Objective?"|escapejs %}')"
+        action='{% url "objective-confirm-weights" instance.id %}'
+    >
+        {% csrf_token %}
+        <button
+            type="submit"
+            class="w-full px-4 py-2 oh-btn oh-btn--light-bkg rounded-md text-xs flex items-center justify-center gap-2 transition duration-300"
+            style="font-size: 0.75rem"
+        >
+            <ion-icon name="checkmark-done-outline"></ion-icon>
+            {% trans "Confirm weights" %}
+        </button>
+    </form>
+    <form
+        class="w-24"
+        method="post"
+        onsubmit="return confirm('{% trans "Redistribute Key Result weights proportionally?"|escapejs %}')"
+        action='{% url "objective-redistribute-weights" instance.id %}'
+    >
+        {% csrf_token %}
+        <button
+            type="submit"
+            class="w-full px-4 py-2 oh-btn oh-btn--light-bkg rounded-md text-xs flex items-center justify-center gap-2 transition duration-300"
+            style="font-size: 0.75rem"
+        >
+            <ion-icon name="repeat-outline"></ion-icon>
+            {% trans "Redistribute" %}
+        </button>
+    </form>
+{% endif %}
 <a
     class="oh-btn oh-btn--light-bkg w-24 px-4 py-2 rounded-md text-xs flex items-center justify-center gap-2 transition duration-300"
     style="font-size: 0.75rem"

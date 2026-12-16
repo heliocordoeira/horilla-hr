@@ -16,6 +16,7 @@ from pms.cbv import (
     question_template,
     risk_checkin,
     settings_tabs,
+    weight_actions,
 )
 
 from . import models, views
@@ -1057,5 +1058,17 @@ urlpatterns = [
         "employee-key-result-checkin-list/",
         risk_checkin.EmployeeKeyResultCheckinListView.as_view(),
         name="employee-key-result-checkin-list",
+    ),
+    # Fase A.1 (plano pos-porte): acoes deliberadas de peso, ate agora so existia
+    # confirmacao automatica (event="auto") quando a soma ja batia 100% sozinha.
+    path(
+        "objective-confirm-weights/<int:pk>/",
+        weight_actions.ConfirmObjectiveWeightsView.as_view(),
+        name="objective-confirm-weights",
+    ),
+    path(
+        "objective-redistribute-weights/<int:pk>/",
+        weight_actions.RedistributeObjectiveWeightsView.as_view(),
+        name="objective-redistribute-weights",
     ),
 ]
