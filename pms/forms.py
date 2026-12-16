@@ -385,6 +385,9 @@ class EmployeeObjectiveCreateForm(BaseForm):
             "archive",
             "parent_objective",
             "cycle_type",
+            "deliverable_target_type",
+            "deliverable_target_project",
+            "deliverable_target_task",
         ]
         widgets = {
             "start_date": forms.DateInput(
@@ -433,6 +436,24 @@ class EmployeeObjectiveCreateForm(BaseForm):
             self.fields["parent_objective"].queryset = self.fields[
                 "parent_objective"
             ].queryset.exclude(pk=self.instance.pk)
+
+        # "Erigir uma Tarefa/Projeto como KR ou OKR" -- o modelo e o clean() ja existiam
+        # (ver EmployeeObjective.clean() em pms/models.py) desde o porte minimo do
+        # deliverable_target, mas nenhum formulario expunha os campos: so dava pra setar
+        # via admin/shell. _scope_queryset_to_working_company ja documentava os
+        # company_field certos pra Project/Task, so nunca tinha sido chamada aqui.
+        self.fields["deliverable_target_project"].queryset = (
+            _scope_queryset_to_working_company(
+                self.fields["deliverable_target_project"].queryset,
+                company_field="company_id",
+            )
+        )
+        self.fields["deliverable_target_task"].queryset = (
+            _scope_queryset_to_working_company(
+                self.fields["deliverable_target_task"].queryset,
+                company_field="project__company_id",
+            )
+        )
 
     def clean(self):
         """
@@ -505,6 +526,9 @@ class EmployeeKeyResultForm(BaseForm):
             "weight",
             "start_date",
             "end_date",
+            "deliverable_target_type",
+            "deliverable_target_project",
+            "deliverable_target_task",
         ]
         widgets = {
             "employee_objective_id": forms.HiddenInput(),
@@ -534,6 +558,21 @@ class EmployeeKeyResultForm(BaseForm):
         request = getattr(horilla_middlewares._thread_locals, "request", None)
         self.fields["key_result_id"].queryset = _scope_queryset_to_working_company(
             self.fields["key_result_id"].queryset
+        )
+        # "Erigir uma Tarefa/Projeto como KR ou OKR" -- mesmo gap da EmployeeObjectiveCreateForm:
+        # o campo existe no modelo desde o porte minimo do deliverable_target, mas nunca teve
+        # form field exposto.
+        self.fields["deliverable_target_project"].queryset = (
+            _scope_queryset_to_working_company(
+                self.fields["deliverable_target_project"].queryset,
+                company_field="company_id",
+            )
+        )
+        self.fields["deliverable_target_task"].queryset = (
+            _scope_queryset_to_working_company(
+                self.fields["deliverable_target_task"].queryset,
+                company_field="project__company_id",
+            )
         )
         if self.initial.get("employee_objective_id"):
             if (
