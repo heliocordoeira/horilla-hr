@@ -1071,4 +1071,9 @@ urlpatterns = [
         weight_actions.RedistributeObjectiveWeightsView.as_view(),
         name="objective-redistribute-weights",
     ),
+    path(
+        "objective-suggest-weights/<int:pk>/",
+        weight_actions.SuggestKeyResultWeightsView.as_view(),
+        name="objective-suggest-weights",
+    ),
 ]

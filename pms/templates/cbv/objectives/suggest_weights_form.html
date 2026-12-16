@@ -1,0 +1,37 @@
+{% load i18n %}
+<div class="p-4">
+    <h5 class="mb-3">{% trans "Suggest weights from criteria" %}</h5>
+    <p class="text-muted" style="font-size: 0.85rem;">
+        {% trans "Score each Key Result 1-5 on each criterion. The suggested weight normalizes each KR's total score so they sum to 100%, then applies it directly to Weight." %}
+    </p>
+    <form method="post" action="{% url 'objective-suggest-weights' objective.id %}">
+        {% csrf_token %}
+        <table class="oh-table w-100" style="font-size: 0.85rem;">
+            <thead>
+                <tr>
+                    <th>{% trans "Key Result" %}</th>
+                    <th>{% trans "Impact" %}</th>
+                    <th>{% trans "Essentiality" %}</th>
+                    <th>{% trans "Scope" %}</th>
+                    <th>{% trans "Urgency/Risk" %}</th>
+                    <th>{% trans "Dependency" %}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for kr in krs %}
+                <tr>
+                    <td>{{ kr.key_result_id }}</td>
+                    <td><input class="oh-input w-100" type="number" min="1" max="5" required name="score_{{ kr.id }}_impacto"></td>
+                    <td><input class="oh-input w-100" type="number" min="1" max="5" required name="score_{{ kr.id }}_essencialidade"></td>
+                    <td><input class="oh-input w-100" type="number" min="1" max="5" required name="score_{{ kr.id }}_abrangencia"></td>
+                    <td><input class="oh-input w-100" type="number" min="1" max="5" required name="score_{{ kr.id }}_urgencia_risco"></td>
+                    <td><input class="oh-input w-100" type="number" min="1" max="5" required name="score_{{ kr.id }}_dependencia"></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <button type="submit" class="oh-btn oh-btn--secondary mt-3">
+            {% trans "Calculate and apply suggested weights" %}
+        </button>
+    </form>
+</div>

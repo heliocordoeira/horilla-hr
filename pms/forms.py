@@ -1618,6 +1618,7 @@ class ObjectiveRiskForm(HorillaModelForm):
             "responsavel_id",
             "plano_resposta",
             "status",
+            "resolution_note",
         ]
         widgets = {
             "employee_objective_id": forms.HiddenInput(),
@@ -1638,11 +1639,43 @@ class ObjectiveRiskForm(HorillaModelForm):
         cleaned_data = super().clean()
         new_status = cleaned_data.get("status")
         if self.instance.pk and new_status and new_status != self.instance.status:
-            from pms.okr_integration import get_available_risk_transitions
-
-            allowed = get_available_risk_transitions(
-                self.instance.status, is_allowed=True
+            from pms.okr_integration import (
+                get_available_risk_transitions,
+                is_owner_or_risk_manager,
             )
+
+            request = getattr(horilla_middlewares._thread_locals, "request", None)
+            user_employee = (
+                getattr(request.user, "employee_get", None) if request else None
+            )
+            # "is_manager" aqui segue a mesma convencao ja usada no resto do pms
+            # (manager_can_enter/is_manager template filter): quem tem a permissao
+            # Django de gerir riscos, OU quem e manager do Objective template desta
+            # OKR -- nao precisa ser o dono/criador do risco pra tratar transicoes.
+            is_mgr = bool(request) and (
+                request.user.has_perm("pms.change_objectiverisk")
+                or EmployeeObjective.objects.filter(
+                    pk=self.instance.employee_objective_id_id,
+                    objective_id__managers=user_employee,
+                ).exists()
+            )
+            is_allowed = is_owner_or_risk_manager(
+                self.instance.responsavel_id_id,
+                self.instance.created_by_id,
+                user_employee.id if user_employee else None,
+                is_mgr,
+            )
+            allowed = get_available_risk_transitions(
+                self.instance.status, is_allowed=is_allowed
+            )
+            if not is_allowed:
+                raise forms.ValidationError(
+                    {
+                        "status": _(
+                            "Only this risk's owner, whoever identified it, or a manager can change its status."
+                        )
+                    }
+                )
             if new_status not in allowed:
                 raise forms.ValidationError(
                     {
@@ -1652,6 +1685,15 @@ class ObjectiveRiskForm(HorillaModelForm):
                         % {"current": self.instance.status}
                     }
                 )
+            # Fecha resolved_at/resolution_note sozinho ao chegar num estado terminal --
+            # mesmo padrao do UPDATE condicional em okrs.routes.js (turi_plan): os campos
+            # existiam desde a migration 0008 mas nada os preenchia ate agora.
+            from pms.okr_integration import TERMINAL_RISK_STATUSES
+
+            if new_status in TERMINAL_RISK_STATUSES:
+                from django.utils import timezone
+
+                self.instance.resolved_at = timezone.now()
         return cleaned_data
 
     def as_p(self):

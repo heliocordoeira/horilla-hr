@@ -9,6 +9,7 @@ confirmar ou redistribuir pesos deliberadamente quando a soma nao fecha sozinha.
 """
 
 from django.contrib import messages
+from django.shortcuts import render
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext_lazy as _
 from django.views import View
@@ -104,4 +105,75 @@ class RedistributeObjectiveWeightsView(View):
         objective.update_objective_progress()
 
         messages.success(request, _("Weights redistributed proportionally."))
+        return HorillaRedirect(request)
+
+
+@method_decorator(login_required, name="dispatch")
+@method_decorator(manager_can_enter(perm="pms.change_employeeobjective"), name="dispatch")
+class SuggestKeyResultWeightsView(View):
+    """
+    Calculadora assistida de peso (okr_integration.suggest_weights_from_criteria) --
+    pontua cada KR em 5 criterios (1-5) e aplica a sugestao normalizada direto em
+    weight. Simplificado em relacao ao turi_plan: la a sugestao fica em calculated_weight
+    pra revisao antes de um "Aplicar" separado; aqui, como weight_criteria nao existe
+    como campo persistido no Horilla, calcular ja aplica (sem passo de revisao).
+    """
+
+    def get(self, request, *args, **kwargs):
+        objective = EmployeeObjective.objects.filter(pk=kwargs.get("pk")).first()
+        if not objective:
+            messages.error(request, _("Objective not found."))
+            return HorillaRedirect(request)
+        krs = list(objective.employee_key_result.order_by("id"))
+        return render(
+            request,
+            "cbv/objectives/suggest_weights_form.html",
+            {"objective": objective, "krs": krs},
+        )
+
+    def post(self, request, *args, **kwargs):
+        objective = EmployeeObjective.objects.filter(pk=kwargs.get("pk")).first()
+        if not objective:
+            messages.error(request, _("Objective not found."))
+            return HorillaRedirect(request)
+
+        krs = list(objective.employee_key_result.order_by("id"))
+        if not krs:
+            messages.error(request, _("This Objective has no Key Results."))
+            return HorillaRedirect(request)
+
+        kr_scores = {}
+        for kr in krs:
+            prefix = f"score_{kr.id}_"
+            try:
+                kr_scores[kr.id] = {
+                    key: int(request.POST[f"{prefix}{key}"])
+                    for key in okr_integration.WEIGHT_CRITERIA_KEYS
+                }
+            except (KeyError, ValueError):
+                messages.error(
+                    request,
+                    _("Score every criterion (1-5) for every Key Result."),
+                )
+                return HorillaRedirect(request)
+
+        suggestions = okr_integration.suggest_weights_from_criteria(kr_scores)
+        for kr in krs:
+            calculated_weight = suggestions[kr.id]["calculated_weight"]
+            kr.calculated_weight = calculated_weight
+            kr.weight = calculated_weight
+            kr.save()
+
+        # suggest_weights_from_criteria sempre fecha a soma em 100% por construcao --
+        # mesmo motivo do RedistributeObjectiveWeightsView: confirma explicitamente em
+        # vez de depender de algum kr.save() ter mudado de fato o peso.
+        new_weights = [suggestions[kr.id]["calculated_weight"] for kr in krs]
+        objective.refresh_from_db()
+        objective.weight_status = okr_integration.resolve_weight_status(
+            new_weights, objective.weight_status, event="redistribute"
+        )
+        objective.save(update_fields=["weight_status"])
+        objective.update_objective_progress()
+
+        messages.success(request, _("Suggested weights calculated and applied."))
         return HorillaRedirect(request)

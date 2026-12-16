@@ -1309,9 +1309,9 @@ class ObjectiveRisk(HorillaModel):
         return f"{self.title} ({self.status})"
 
     def severity(self):
-        if self.severidade_override is not None:
-            return self.severidade_override
-        return self.probabilidade * self.impacto
+        from pms.okr_integration import compute_severity
+
+        return compute_severity(self.probabilidade, self.impacto, self.severidade_override)
 
 
 class RewardRule(HorillaModel):

@@ -58,6 +58,17 @@
             {% trans "Redistribute" %}
         </button>
     </form>
+    <a
+        class="oh-btn oh-btn--light-bkg w-24 px-4 py-2 rounded-md text-xs flex items-center justify-center gap-2 transition duration-300"
+        style="font-size: 0.75rem"
+        hx-get='{% url "objective-suggest-weights" instance.id %}'
+        hx-target="#genericModalBody"
+        data-toggle="oh-modal-toggle"
+        data-target="#genericModal"
+    >
+        <ion-icon name="calculator-outline"></ion-icon>
+        {% trans "Suggest weights" %}
+    </a>
 {% endif %}
 <a
     class="oh-btn oh-btn--light-bkg w-24 px-4 py-2 rounded-md text-xs flex items-center justify-center gap-2 transition duration-300"
