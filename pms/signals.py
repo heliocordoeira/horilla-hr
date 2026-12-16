@@ -8,6 +8,7 @@ import threading
 import types
 from datetime import date
 
+from django.db.models import Q
 from django.db.models.signals import m2m_changed, post_delete, post_save, pre_save
 from django.dispatch import receiver
 
@@ -207,3 +208,28 @@ def start_automation():
 
     track_previous_instance()
     start_connection()
+
+
+def start_deliverable_target_sync():
+    """
+    'Erigir uma Tarefa/Projeto como KR ou OKR' (deliverable_target_*, ver pms/okr_integration.py)
+    so recalculava o progresso quando a propria OKR/KR era salva de novo -- nada reagia quando a
+    Tarefa/Projeto-alvo mudava de status por conta propria. Este sinal fecha essa lacuna: toda vez
+    que uma Task e salva, qualquer EmployeeKeyResult/EmployeeObjective que a tenha (ou ao seu
+    Project) como alvo entregavel recalcula e persiste o progresso sozinho, sem precisar que
+    alguem reabra a OKR/KR.
+    """
+    from project.models import Task
+
+    from pms.models import EmployeeKeyResult, EmployeeObjective
+
+    @receiver(post_save, sender=Task, weak=False)
+    def sync_deliverable_target_progress(sender, instance, **kwargs):
+        target_filter = Q(deliverable_target_task=instance)
+        if instance.project_id:
+            target_filter |= Q(deliverable_target_project_id=instance.project_id)
+
+        for kr in EmployeeKeyResult.objects.filter(target_filter):
+            kr.save()
+        for objective in EmployeeObjective.objects.filter(target_filter):
+            objective.update_objective_progress()

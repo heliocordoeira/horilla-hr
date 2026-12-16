@@ -34,9 +34,10 @@ class PmsConfig(AppConfig):
 
         super().ready()
         try:
-            from pms.signals import start_automation
+            from pms.signals import start_automation, start_deliverable_target_sync
 
             start_automation()
+            start_deliverable_target_sync()
         except:
             """
             Migrations are not affected yet
