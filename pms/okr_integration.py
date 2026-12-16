@@ -195,3 +195,16 @@ def compute_deliverable_target_progress(target_type: str, task_status: str = Non
         done = sum(1 for s in statuses if s == "completed")
         return round((done / len(statuses)) * 100)
     return None
+
+
+# Progresso ponderado da OKR (Workspace de OKR, Parte 16 do turi_plan -- computeOkrProgress) --
+# so usado quando o EmployeeObjective tem weight_status == confirmed (okr_integration.
+# resolve_weight_status). Pura: recebe pares (peso, progresso) ja resolvidos por KR, nunca
+# normaliza peso sozinha -- quem decide se a soma de pesos e valida o suficiente pra confiar
+# nessa media e o weight_status, nao esta funcao.
+def compute_weighted_okr_progress(weighted_progress: list) -> int:
+    total_weight = sum(float(w) for w, _p in weighted_progress if w is not None)
+    if total_weight <= 0:
+        return 0
+    weighted_sum = sum(float(w) * p for w, p in weighted_progress if w is not None)
+    return round(weighted_sum / total_weight)

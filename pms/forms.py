@@ -380,6 +380,8 @@ class EmployeeObjectiveCreateForm(BaseForm):
             "start_date",
             "status",
             "archive",
+            "parent_objective",
+            "cycle_type",
         ]
         widgets = {
             "start_date": forms.DateInput(
@@ -420,6 +422,46 @@ class EmployeeObjectiveCreateForm(BaseForm):
                 employee_user_id=request.user
             )
 
+        self.fields["parent_objective"].queryset = _scope_queryset_to_working_company(
+            self.fields["parent_objective"].queryset.exclude(archive=True),
+            company_field="employee_id__employee_work_info__company_id",
+        )
+        if self.instance.pk:
+            self.fields["parent_objective"].queryset = self.fields[
+                "parent_objective"
+            ].queryset.exclude(pk=self.instance.pk)
+
+    def clean(self):
+        """
+        Hierarquia (Fase 2 -- porte de okrHierarchy.js, ver pms/okr_integration.py): um
+        EmployeeObjective pai nunca pode formar um ciclo, e um nivel mais granular
+        (ex. operacional) nao deveria ser pai de um nivel mais amplo (ex. anual).
+        """
+        cleaned_data = super().clean()
+        parent_objective = cleaned_data.get("parent_objective")
+        if parent_objective:
+            from pms.okr_integration import (
+                validate_level_coherence,
+                would_create_hierarchy_cycle,
+            )
+
+            objectives = [
+                {"id": row["id"], "parent_id": row["parent_objective_id"]}
+                for row in EmployeeObjective.objects.values("id", "parent_objective_id")
+            ]
+            if would_create_hierarchy_cycle(
+                objectives, self.instance.pk, parent_objective.id
+            ):
+                raise forms.ValidationError(
+                    {"parent_objective": _("This would create a hierarchy cycle.")}
+                )
+            coherence_error = validate_level_coherence(
+                cleaned_data.get("cycle_type"), parent_objective.cycle_type
+            )
+            if coherence_error:
+                raise forms.ValidationError({"cycle_type": coherence_error})
+        return cleaned_data
+
     def as_p(self):
         """
         Render the form fields as HTML table rows with Bootstrap styling.
@@ -457,6 +499,7 @@ class EmployeeKeyResultForm(BaseForm):
             "start_value",
             "current_value",
             "target_value",
+            "weight",
             "start_date",
             "end_date",
         ]

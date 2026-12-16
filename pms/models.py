@@ -528,10 +528,19 @@ class EmployeeObjective(HorillaModel):
             return
         krs = self.employee_key_result.all()
         if len(krs) > 0:
-            current = 0
-            for kr in krs:
-                current += min(kr.progress_percentage, 100)
-            self.progress_percentage = int(current / len(krs))
+            if self.weight_status == "confirmed" and any(
+                kr.weight is not None for kr in krs
+            ):
+                from pms.okr_integration import compute_weighted_okr_progress
+
+                self.progress_percentage = compute_weighted_okr_progress(
+                    [(kr.weight, min(kr.progress_percentage, 100)) for kr in krs]
+                )
+            else:
+                current = 0
+                for kr in krs:
+                    current += min(kr.progress_percentage, 100)
+                self.progress_percentage = int(current / len(krs))
             self.save()
 
     def __str__(self):
@@ -1107,7 +1116,16 @@ class EmployeeKeyResult(models.Model):
             self.key_result = self.key_result_id.title
         self.update_kr_progress()
         super().save(*args, **kwargs)
-        self.employee_objective_id.update_objective_progress()
+
+        from pms.okr_integration import resolve_weight_status
+
+        parent = self.employee_objective_id
+        weights = list(parent.employee_key_result.values_list("weight", flat=True))
+        parent.weight_status = resolve_weight_status(
+            weights, parent.weight_status, event="auto"
+        )
+        parent.save(update_fields=["weight_status"])
+        parent.update_objective_progress()
 
     class meta:
         """
